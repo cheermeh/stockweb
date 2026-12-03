@@ -71,3 +71,7 @@
 # release note: V 6.0.0
 1. 匯出EXCEL
 2. 修改TRADINGLOG可以載入全部記錄
+
+# release note: V 6.0.1
+1. 修正買入賣出計算公式錯誤
+2. 新增超賣規則
