@@ -452,16 +452,20 @@ document.addEventListener('DOMContentLoaded', async () => {
       const displayMtdt = window.ClientAuth && typeof window.ClientAuth.formatDateTime === 'function'
         ? window.ClientAuth.formatDateTime(item.mtdt)
         : (item.mtdt || '-');
+      // 變數用途說明：safeDisplayStock 與 safeNote 儲存跳脫後的表格文字
+      // [2026-12-03]
+      const safeDisplayStock = window.ClientAuth.escapeHtml(displayStock);
+      const safeNote = window.ClientAuth.escapeHtml(item.note || '');
 
       return `
         <tr class="hover:bg-gray-800/30 transition-colors">
           <td class="px-4 py-4 text-center text-gray-400 font-mono text-xs">${serialNumber}</td>
           <td class="px-6 py-4">${displayDate}</td>
-          <td class="px-6 py-4 font-mono font-medium text-white">${displayStock}</td>
+          <td class="px-6 py-4 font-mono font-medium text-white">${safeDisplayStock}</td>
           <td class="px-6 py-4"><span class="badge ${typeConf.badgeClass}">${typeConf.label}</span></td>
           <td class="px-6 py-4 text-right">${isIncome ? formatAmount(netAmount) : '-'}</td>
           <td class="px-6 py-4 text-right">${!isIncome ? formatAmount(netAmount) : '-'}</td>
-          <td class="px-6 py-4 text-gray-400">${item.note || ''}</td>
+          <td class="px-6 py-4 text-gray-400">${safeNote}</td>
           <td class="px-4 py-4 text-center">
             <button type="button" class="btn-edit text-blue-400 hover:text-blue-300 mr-2.5 text-xs font-medium" data-id="${item.trade_id}">編輯</button>
             <button type="button" class="btn-delete text-gray-500 hover:text-red-400 text-xs font-medium" data-id="${item.trade_id}">刪除</button>

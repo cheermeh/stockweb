@@ -127,6 +127,21 @@ function formatDateTime(dateVal) {
   return `${yyyy}/${mm}/${dd} ${hh}:${mi}`;
 }
 
+/**
+ * [2026-12-03] 變數用途說明：escapeHtml 將文字中的 HTML 特殊字元跳脫後再放入 innerHTML
+ * @param {string} inputStr - 待跳脫的文字
+ * @returns {string} - 跳脫後的安全文字
+ */
+function escapeHtml(inputStr) {
+  if (inputStr === undefined || inputStr === null) return '';
+  return String(inputStr)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 // ==========================================
 // 長時間無操作自動登出功能 (Idle Timer)
 // ==========================================
@@ -224,5 +239,6 @@ window.ClientAuth = {
   requireAuth,
   authFetch, // 2026.10.08 feat: 匯出帶 Clerk Token 的 fetch
   logout,
-  formatDateTime // [2026-10-22] feat: 匯出共用在地時區時間格式化函式
+  formatDateTime, // [2026-10-22] feat: 匯出共用在地時區時間格式化函式
+  escapeHtml // [2026-12-03] feat: 匯出共用 HTML 文字跳脫函式
 };

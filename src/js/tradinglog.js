@@ -623,7 +623,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       console.error('[TradingLog Load Error]:', err);
       // 變數用途說明：tbody 表格主體 DOM 元素
       const tbody = document.getElementById('trade-log-body');
-      if (tbody) tbody.innerHTML = `<tr><td colspan="10" class="text-center py-6 text-red-400">載入失敗: ${err.message}</td></tr>`;
+      // 變數用途說明：safeErrorMessage 儲存跳脫後的載入錯誤訊息
+      // [2026-12-03]
+      const safeErrorMessage = window.ClientAuth.escapeHtml(err.message);
+      if (tbody) tbody.innerHTML = `<tr><td colspan="10" class="text-center py-6 text-red-400">載入失敗: ${safeErrorMessage}</td></tr>`;
       updatePaginationControls(0, 1, 1);
     } finally {
       // [2026-10-30] 防呆機制解除：載入完成
@@ -790,6 +793,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       const typeConf = TYPE_MAP[log.trade_type] || { label: log.trade_type, class: 'badge-buy' };
       // 變數用途說明：isIncome 判斷該交易類別是否屬於正向資金流入
       const isIncome = ['SELL', 'REVENUE', 'INTEREST'].includes(log.trade_type);
+      // 變數用途說明：safeNote 儲存跳脫後的交易備註
+      // [2026-12-03]
+      const safeNote = window.ClientAuth.escapeHtml(log.note || '');
 
       return `
         <tr>
@@ -803,7 +809,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <td class="px-4 py-3 text-right font-medium ${isIncome ? 'text-profit' : 'text-loss'}">
             ${isIncome ? '+' : '-'}${currencySymbol}${Math.abs(Number(log.net_total || 0)).toLocaleString()}
           </td>
-          <td class="px-4 py-3 text-gray-400">${log.note || ''}</td>
+          <td class="px-4 py-3 text-gray-400">${safeNote}</td>
           <td class="px-4 py-3 text-center">
             <button type="button" class="btn-edit text-blue-400 hover:text-blue-300 mr-2.5 text-xs font-medium" data-id="${log.trade_id}">編輯</button>
             <button type="button" class="btn-delete text-gray-500 hover:text-red-400 text-xs font-medium" data-id="${log.trade_id}">刪除</button>
