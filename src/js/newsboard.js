@@ -130,21 +130,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (newsBody) {
         newsBody.innerHTML = dividendList.map((item) => {
           // 變數用途說明：safeStockId 經過防 XSS 跳脫後的股票代碼
-          const safeStockId = escapeHtml(item.stockId);
+          const safeStockId = window.ClientAuth.escapeHtml(item.stockId);
           // 變數用途說明：safeStockName 經過防 XSS 跳脫後的標的名稱
-          const safeStockName = escapeHtml(item.stockName);
+          const safeStockName = window.ClientAuth.escapeHtml(item.stockName);
           // 變數用途說明：safeExDate 經過防 XSS 跳脫後的除權息日期 (YYYY-MM-DD)
-          const safeExDate = escapeHtml(item.exDate);
+          const safeExDate = window.ClientAuth.escapeHtml(item.exDate);
           // [2026-11-03] feat: 計算最後買進日 (除息日 - 1 天)
           // 變數用途說明：safeLastBuyDate 經過防 XSS 跳脫後的最後買進日期字串 (YYYY-MM-DD)
-          const safeLastBuyDate = escapeHtml(calculateLastBuyDate(item.exDate));
+          const safeLastBuyDate = window.ClientAuth.escapeHtml(calculateLastBuyDate(item.exDate));
           // 變數用途說明：safeCashDiv 經過防 XSS 跳脫後的現金股利
-          const safeCashDiv = escapeHtml(item.cashDividend);
+          const safeCashDiv = window.ClientAuth.escapeHtml(item.cashDividend);
           // 變數用途說明：safeStockDiv 經過防 XSS 跳脫後的股票股利
-          const safeStockDiv = escapeHtml(item.stockDividend);
+          const safeStockDiv = window.ClientAuth.escapeHtml(item.stockDividend);
           // [2026-11-03] feat: 經過防 XSS 跳脫後的股利發放日 (若為台股預設為 -，美股帶出 Finnhub 日曆資料)
           // 變數用途說明：safePayDate 經過防 XSS 跳脫後的股利發放日期字串
-          const safePayDate = escapeHtml(item.payDate || '-');
+          const safePayDate = window.ClientAuth.escapeHtml(item.payDate || '-');
 
           // [2026-11-06] 表格全欄位字體大小與樣式完全對齊除權息日期，移除 font-mono 與 font-medium)
           return `  
@@ -236,19 +236,4 @@ function calculateLastBuyDate(exDateStr) {
   const resDay = String(targetDate.getDate()).padStart(2, '0');
 
   return `${resYear}-${resMonth}-${resDay}`;
-}
-
-/**
- * 簡易 XSS 防禦跳脫字元函式
- * @param {string} inputStr - 待過濾字串
- * @returns {string} - 安全字串
- */
-function escapeHtml(inputStr) {
-  if (!inputStr) return '';
-  return String(inputStr)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }
