@@ -318,8 +318,8 @@ module.exports = async function handler(req, res) {
         numFee = 0;
         numTax = 0;
         computedNetTotal = isNaN(computedNetTotal) ? 0 : computedNetTotal;
-      } else if (isNaN(computedNetTotal) || computedNetTotal === 0) {
-        // 變數用途說明：一般買賣未提供收付淨額時，統一使用共用公式計算
+      } else {
+        // 變數用途說明：一般買賣一律由後端使用共用公式計算收付淨額
         // [2026-12-03]
         computedNetTotal = calculateTradeNetTotal(trade_type, numPrice, numShares, numFee, numTax);
       }
@@ -412,7 +412,7 @@ module.exports = async function handler(req, res) {
         numFee = 0;
         numTax = 0;
         computedNetTotal = isNaN(computedNetTotal) ? 0 : computedNetTotal;
-      } else if (isNaN(computedNetTotal) || computedNetTotal === 0) {
+      } else {
         computedNetTotal = calculateTradeNetTotal(trade_type, numPrice, numShares, numFee, numTax);
       }
 
