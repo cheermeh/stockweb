@@ -3,6 +3,41 @@ const { query } = require('../lib/db');
 const { getAuthenticatedUser } = require('../lib/server-auth');
 const { TRADING_QUERIES } = require('../lib/queries');
 
+/**
+ * 變數用途說明：calculateTradeNetTotal 統一計算一般買賣交易之收付淨額
+ * [2026-12-03]
+ */
+function calculateTradeNetTotal(tradeType, price, shares, fee, tax) {
+  // 變數用途說明：subtotal 儲存未扣除稅費之成交金額
+  // [2026-12-03]
+  const subtotal = price * shares;
+
+  if (tradeType === 'BUY') {
+    return subtotal + fee + tax;
+  }
+
+  if (tradeType === 'SELL') {
+    return subtotal - fee - tax;
+  }
+
+  return subtotal;
+}
+
+/**
+ * 變數用途說明：getAvailableShares 取得指定回合可供賣出的剩餘股數
+ * [2026-12-03]
+ */
+async function getAvailableShares(userId, stockId, round, excludedTradeId = null) {
+  // 變數用途說明：availableSharesResult 儲存指定回合剩餘持股查詢結果
+  // [2026-12-03]
+  const availableSharesResult = await query(
+    TRADING_QUERIES.GET_AVAILABLE_SHARES_EXCLUDING_TRADE,
+    [userId, stockId, round, excludedTradeId]
+  );
+
+  return Number(availableSharesResult.rows[0]?.available_shares || 0);
+}
+
 module.exports = async function handler(req, res) {
   // 變數用途說明：sessionUser 儲存由伺服端憑證解析出的當前登入使用者資訊
   // [2026-10-08] feat: getAuthenticatedUser 改為非同步 (驗證 Clerk Token)，需 await
@@ -283,19 +318,28 @@ module.exports = async function handler(req, res) {
         numFee = 0;
         numTax = 0;
         computedNetTotal = isNaN(computedNetTotal) ? 0 : computedNetTotal;
-      } else {
-        // 一般買賣：若前端未傳遞收付淨額，自動進行公式試算
-        if (isNaN(computedNetTotal) || computedNetTotal === 0) {
-          // 變數用途說明：subtotal 未扣除稅費之成交金額 (單價 * 股數)
-          const subtotal = numPrice * numShares;
-          if (trade_type === 'BUY') {
-            // [2026-10-15] fix: 台股買入沒有手續費與交易稅的情況，仍需加上 numFee 與 numTax
-            computedNetTotal = subtotal + numFee + numTax;
-          } else if (trade_type === 'SELL') {
-            computedNetTotal = subtotal - numFee - numTax;
-          } else {
-            computedNetTotal = subtotal || 0;
-          }
+      } else if (isNaN(computedNetTotal) || computedNetTotal === 0) {
+        // 變數用途說明：一般買賣未提供收付淨額時，統一使用共用公式計算
+        // [2026-12-03]
+        computedNetTotal = calculateTradeNetTotal(trade_type, numPrice, numShares, numFee, numTax);
+      }
+
+      if (trade_type === 'SELL') {
+        // 變數用途說明：availableShares 儲存新增賣出前的可賣持股數
+        // [2026-12-03]
+        const availableShares = await getAvailableShares(
+          userId,
+          stock_id.toUpperCase(),
+          numRound
+        );
+
+        if (numShares > availableShares) {
+          return res.status(400).json({
+            success: false,
+            code: 'SELL_SHARES_EXCEEDED',
+            message: `賣出失敗：目前持有 ${availableShares} 股，數量不足。`,
+            availableShares
+          });
         }
       }
 
@@ -368,16 +412,27 @@ module.exports = async function handler(req, res) {
         numFee = 0;
         numTax = 0;
         computedNetTotal = isNaN(computedNetTotal) ? 0 : computedNetTotal;
-      } else {
-        if (isNaN(computedNetTotal) || computedNetTotal === 0) {
-          const subtotal = numPrice * numShares;
-          if (trade_type === 'BUY') {
-            computedNetTotal = subtotal + numFee;
-          } else if (trade_type === 'SELL') {
-            computedNetTotal = subtotal - numFee - numTax;
-          } else {
-            computedNetTotal = subtotal || 0;
-          }
+      } else if (isNaN(computedNetTotal) || computedNetTotal === 0) {
+        computedNetTotal = calculateTradeNetTotal(trade_type, numPrice, numShares, numFee, numTax);
+      }
+
+      if (trade_type === 'SELL') {
+        // 變數用途說明：availableShares 儲存排除本筆後可供賣出的持股數
+        // [2026-12-03]
+        const availableShares = await getAvailableShares(
+          userId,
+          stock_id.toUpperCase(),
+          numRound,
+          trade_id
+        );
+
+        if (numShares > availableShares) {
+          return res.status(400).json({
+            success: false,
+            code: 'SELL_SHARES_EXCEEDED',
+            message: `賣出失敗：目前持有 ${availableShares} 股，數量不足。`,
+            availableShares
+          });
         }
       }
 
