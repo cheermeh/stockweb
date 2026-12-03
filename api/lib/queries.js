@@ -292,7 +292,31 @@ const TRADING_QUERIES = {
   `,
 
   /**
-   * 3. 查詢標的「最新回合」持股餘額 (用於判斷是否需要自動建議開立下一回合)
+   * 3. 查詢指定回合可賣股數，排除目前編輯之交易以避免重複扣減
+   * 參數：
+   *   $1: userId
+   *   $2: stockId
+   *   $3: round
+   *   $4: excludedTradeId (新增時為 NULL)
+   */
+  GET_AVAILABLE_SHARES_EXCLUDING_TRADE: `
+    SELECT
+      COALESCE(SUM(
+        CASE
+          WHEN trade_type = 'BUY' THEN shares
+          WHEN trade_type = 'SELL' THEN -shares
+          ELSE 0
+        END
+      ), 0) AS available_shares
+    FROM public.trade_store
+    WHERE user_id = $1
+      AND stock_id = $2
+      AND round = $3
+      AND ($4::text IS NULL OR trade_id::text <> $4::text);
+  `,
+
+  /**
+   * 4. 查詢標的「最新回合」持股餘額 (用於判斷是否需要自動建議開立下一回合)
    * 參數：
    *   $1: userId
    *   $2: stockId (標的代碼)
@@ -322,7 +346,7 @@ const TRADING_QUERIES = {
   `,
 
   /**
-   * 4. 查詢該標的「全歷史」累計部位與 5 大指標 (未選擇特定回合時使用)
+   * 5. 查詢該標的「全歷史」累計部位與 5 大指標 (未選擇特定回合時使用)
    * 參數：
    *   $1: userId
    *   $2: stockId (標的代碼)
@@ -363,7 +387,7 @@ const TRADING_QUERIES = {
   `,
 
   /**
-   * 5. 彙總「指定回合」波段部位與指標 (下拉選單選定特定 round 時使用)
+   * 6. 彙總「指定回合」波段部位與指標 (下拉選單選定特定 round 時使用)
    * 參數：
    *   $1: userId
    *   $2: stockId (標的代碼)
@@ -394,7 +418,7 @@ const TRADING_QUERIES = {
   `,
 
   /**
-   * 6. 依回合集合查詢交易流水帳明細 (選取特定回合時載入表格清單)
+   * 7. 依回合集合查詢交易流水帳明細 (選取特定回合時載入表格清單)
    * 參數：
    *   $1: userId
    *   $2: stockId (標的代碼)
@@ -424,7 +448,7 @@ const TRADING_QUERIES = {
   `,
 
   /**
-   * 7. 新增單筆交易流水明細 (維持原生 trade_store 11 欄結構，無 market_type 欄位)
+   * 8. 新增單筆交易流水明細 (維持原生 trade_store 11 欄結構，無 market_type 欄位)
    * 參數：
    *   $1: user_id, $2: stock_id, $3: round, $4: trade_date, $5: trade_type,
    *   $6: price, $7: shares, $8: fee, $9: tax, $10: net_total, $11: note
@@ -439,7 +463,7 @@ const TRADING_QUERIES = {
   `,
 
   /**
-   * 8. 更新單筆交易流水明細 (依據 trade_id 與 user_id 雙重條件驗證保護)
+   * 9. 更新單筆交易流水明細 (依據 trade_id 與 user_id 雙重條件驗證保護)
    * 參數：
    *   $1: stock_id, $2: round, $3: trade_date, $4: trade_type,
    *   $5: price, $6: shares, $7: fee, $8: tax, $9: net_total, $10: note,
@@ -465,7 +489,7 @@ const TRADING_QUERIES = {
   `,
 
   /**
-   * 9. 刪除單筆交易流水明細 (限制只能刪除所屬使用者的紀錄)
+   * 10. 刪除單筆交易流水明細 (限制只能刪除所屬使用者的紀錄)
    * 參數：
    *   $1: trade_id, $2: user_id
    */

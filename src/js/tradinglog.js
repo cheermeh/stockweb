@@ -1336,7 +1336,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
       // 變數用途說明：result 後端交易儲存回傳結果
       const result = await res.json();
-      if (!result.success) throw new Error(result.message);
+      if (!result.success) {
+        // 變數用途說明：tradeSaveError 保留後端錯誤代碼供 Toast 顯示專屬訊息
+        // [2026-12-03]
+        const tradeSaveError = new Error(result.message);
+        tradeSaveError.code = result.code || '';
+        throw tradeSaveError;
+      }
 
       // [2026-10-30] 若開窗選定的標的與目前母頁不同，同步更新母頁狀態，並保持檢視當前回合
       currentStock = stock_id.toUpperCase();
@@ -1386,8 +1392,14 @@ document.addEventListener('DOMContentLoaded', async () => {
        * 1. errorMessage: 失敗錯誤提示文字
        */
       // 變數用途說明：errorMessage 失敗提示文字字串
-      const errorMessage = `✕ ${isEdit ? '更新' : '新增'}失敗: ${err.message}`;
-      showModalToast(tradeToast, errorMessage, false, 2000);
+      // [2026-12-03] 超賣使用獨立字詞，明確提示持股限制
+      const errorMessage = err.code === 'SELL_SHARES_EXCEEDED'
+        ? `✕ ${err.message}`
+        : `✕ ${isEdit ? '更新' : '新增'}失敗: ${err.message}`;
+      // 變數用途說明：toastDuration 控制錯誤提示停留秒數，超賣訊息預留較長閱讀時間
+      // [2026-12-03]
+      const toastDuration = err.code === 'SELL_SHARES_EXCEEDED' ? 3500 : 2000;
+      showModalToast(tradeToast, errorMessage, false, toastDuration);
       
       // [2026-11-10] feat: catch 中也恢復按鈕，確保失敗時按鈕不會卡住
       if (btnSubmitTrade) {
