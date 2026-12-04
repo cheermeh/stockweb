@@ -141,6 +141,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   let isMasked = false;
   // 變數用途說明：globalRecentLogs 陣列，暫存自後端拉取的最近流水帳，供切換遮罩與編輯比對使用
   let globalRecentLogs = [];
+  // ［2026-12-04］目前明細實際套用的查詢條件，供修改或刪除後重新查詢。
+  let appliedQueryString = '';
 
   // 變數用途說明：formatAmount 函式，將數值格式化為含貨幣符號、千分位或隱藏星號之字串
   const formatAmount = (val, isPnL = false) => {
@@ -247,19 +249,28 @@ document.addEventListener('DOMContentLoaded', async () => {
       const selectedMarket = e.target.value;
       if (!selectedMarket || selectedMarket === currentActiveMarket) return;
 
-      currentActiveMarket = selectedMarket;
-
-      // 同步寫入 Session，確保換頁時保持一致
-      if (window.ClientAuth && typeof window.ClientAuth.setMarket === 'function') {
-        window.ClientAuth.setMarket(currentActiveMarket);
-      } else {
-        sessionStorage.setItem('stockweb_session_market', currentActiveMarket);
-      }
-
       // [2026-10-09] fix: 發送請求前立即鎖定，載入完畢後解除鎖定，避免請求期間被重複點擊
       selectMarket.disabled = true;
       try {
-        await loadDashboardData(currentActiveMarket);
+        // ［2026-12-04］切換提示只在新市場所需資料載入失敗時顯示。
+        const switchToast = document.getElementById('market-switch-toast');
+        switchToast.classList.add('hidden');
+        // ［2026-12-04］登入過期由原流程登出，不提示使用者重試。
+        const loadStatus = await loadDashboardData(selectedMarket);
+        if (loadStatus === 'unauthorized') return;
+        if (loadStatus === 'failed') {
+          selectMarket.value = currentActiveMarket;
+          showModalToast(switchToast, `無法載入 ${selectedMarket}，目前仍顯示 ${currentActiveMarket}。請再選一次 ${selectedMarket} 重試。`, false, 4000);
+          return;
+        }
+
+        currentActiveMarket = selectedMarket;
+        // 同步寫入 Session，確保換頁時保持一致
+        if (window.ClientAuth && typeof window.ClientAuth.setMarket === 'function') {
+          window.ClientAuth.setMarket(currentActiveMarket);
+        } else {
+          sessionStorage.setItem('stockweb_session_market', currentActiveMarket);
+        }
       } finally {
         selectMarket.disabled = false;
       }
@@ -294,7 +305,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       if (res.status === 401) {
         if (window.ClientAuth) window.ClientAuth.logout();
-        return;
+        return 'unauthorized';
       }
 
       // 變數用途說明：result 後端回傳之 JSON 解析物件
@@ -306,6 +317,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       // 變數用途說明：summary 財務彙總數據；recentLogs 最近流水明細；availableMarkets 資料庫市場清單
       const { summary = {}, recentLogs = [], availableMarkets = [] } = result.data || {};
       globalRecentLogs = recentLogs;
+      appliedQueryString = extraQueryString;
       currentPage = 1; // [2026-10-09] feat: 切換市場或搜尋重新拉取數據時，重設頁碼為第 1 頁
 
       if (!isMarketDropdownReady) {
@@ -366,10 +378,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       renderLedgerTable();
       updateFilterSummary(); // [2026-10-14] 同步更新搜尋區塊的不分頁合計
-
+      return 'loaded';
     } catch (err) {
       console.error('[Dashboard Error]:', err);
       if (serverStatus) serverStatus.textContent = '連線異常';
+      return 'failed';
     } finally {
       if (btnExportExcel) btnExportExcel.disabled = globalRecentLogs.length === 0;
     }
@@ -456,6 +469,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       // [2026-12-03]
       const safeDisplayStock = window.ClientAuth.escapeHtml(displayStock);
       const safeNote = window.ClientAuth.escapeHtml(item.note || '');
+      // ［2026-12-04］刪除提示沿用表格顯示的標的與金額（含遮罩）。
+      const deleteSummary = `${displayDate}｜${displayStock}｜${typeConf.label}｜收付金額 ${formatAmount(netAmount)}`;
 
       return `
         <tr class="hover:bg-gray-800/30 transition-colors">
@@ -468,7 +483,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <td class="px-6 py-4 text-gray-400">${safeNote}</td>
           <td class="px-4 py-4 text-center">
             <button type="button" class="btn-edit text-blue-400 hover:text-blue-300 mr-2.5 text-xs font-medium" data-id="${item.trade_id}">編輯</button>
-            <button type="button" class="btn-delete text-gray-500 hover:text-red-400 text-xs font-medium" data-id="${item.trade_id}">刪除</button>
+            <button type="button" class="btn-delete text-gray-500 hover:text-red-400 text-xs font-medium" data-id="${item.trade_id}" data-summary="${window.ClientAuth.escapeHtml(deleteSummary)}">刪除</button>
           </td>
           <!-- [2026-10-22] 異動欄位：操作之後新增最後異動時間 (動態轉換本地時區) -->
           <td class="px-6 py-4 text-gray-400 font-mono text-xs whitespace-nowrap">${displayMtdt}</td>
@@ -553,7 +568,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 2. 綁定刪除按鈕
     ledgerBody.querySelectorAll('.btn-delete').forEach((btn) => {
       btn.onclick = async () => {
-        if (!confirm('確定要刪除這筆交易記錄嗎？此操作將無法復原。')) return;
+        if (!confirm(`確定要刪除這筆交易記錄嗎？\n${btn.dataset.summary}\n此操作將無法復原。`)) return;
         try {
           // 變數用途說明：res 呼叫現有 detail 刪除 API 之回應物件
           const res = await window.ClientAuth.authFetch(`/api/trading/detail?trade_id=${encodeURIComponent(btn.dataset.id)}`, { method: 'DELETE' });
@@ -562,7 +577,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           if (!result.success) throw new Error(result.message);
 
           // 重新整理儀表板數據
-          await loadDashboardData(currentActiveMarket);
+          await loadDashboardData(currentActiveMarket, appliedQueryString);
         } catch (err) {
           alert(`刪除失敗: ${err.message}`);
         }
@@ -627,7 +642,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!result.success) throw new Error(result.message);
 
       // 重新載入儀表板最新數據
-      await loadDashboardData(currentActiveMarket);
+      await loadDashboardData(currentActiveMarket, appliedQueryString);
 
       // 顯示編輯成功提示並於 0.9 秒後關閉彈窗
       showSuccessToast(tradeToast, true, 900, () => {

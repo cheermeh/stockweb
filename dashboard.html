@@ -36,7 +36,7 @@
            目的：改為 Market: [市場下拉選單] 與 User: [帳號明碼] 樣式
            實作說明：膠囊內分別呈現 Market 選擇器與 User 帳號文字 -->
       <div id="badge-market-container"
-        class="flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-blue-900/60 text-blue-300 border border-blue-700/50">
+        class="relative flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-blue-900/60 text-blue-300 border border-blue-700/50">
         <!-- 1. Market: 市場下拉選單 -->
         <div class="flex items-center gap-1">
           <span class="text-blue-400 font-semibold">Market:</span>
@@ -47,6 +47,8 @@
             <option value="">載入市場中...</option>
           </select>
         </div>
+        <div id="market-switch-toast" role="alert"
+          class="hidden absolute top-full left-0 mt-2 w-max max-w-64 px-3 py-2 rounded-lg border text-xs shadow-lg z-10 pointer-events-none"></div>
 
         <span class="text-blue-700/80">|</span>
 
