@@ -796,6 +796,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       // 變數用途說明：safeNote 儲存跳脫後的交易備註
       // [2026-12-03]
       const safeNote = window.ClientAuth.escapeHtml(log.note || '');
+      // ［2026-12-04］刪除前顯示該筆交易的日期、標的、類別與收付金額。
+      const deleteSummary = `${log.trade_date?.slice(0, 10) || '-'}｜${stockId}｜${typeConf.label} (R${log.round})｜收付金額 ${currencySymbol}${Math.abs(Number(log.net_total || 0)).toLocaleString()}`;
 
       return `
         <tr>
@@ -812,7 +814,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <td class="px-4 py-3 text-gray-400">${safeNote}</td>
           <td class="px-4 py-3 text-center">
             <button type="button" class="btn-edit text-blue-400 hover:text-blue-300 mr-2.5 text-xs font-medium" data-id="${log.trade_id}">編輯</button>
-            <button type="button" class="btn-delete text-gray-500 hover:text-red-400 text-xs font-medium" data-id="${log.trade_id}">刪除</button>
+            <button type="button" class="btn-delete text-gray-500 hover:text-red-400 text-xs font-medium" data-id="${log.trade_id}" data-summary="${window.ClientAuth.escapeHtml(deleteSummary)}">刪除</button>
           </td>
         </tr>
       `;
@@ -926,7 +928,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     tbody.querySelectorAll('.btn-delete').forEach((btn) => {
       btn.onclick = async () => {
-        if (!confirm('確定要刪除這筆交易記錄嗎？此操作將無法復原。')) return;
+        if (!confirm(`確定要刪除這筆交易記錄嗎？\n${btn.dataset.summary}\n此操作將無法復原。`)) return;
         try {
           // [2026-10-08] feat: 改用 authFetch 帶 Clerk Token
           // 變數用途說明：res 呼叫刪除明細 API 之回應物件
@@ -1199,7 +1201,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       // 變數用途說明：netTotalNum 轉為數字型態之實收入帳金額
       const netTotalNum = Number(inputNetTotal?.value || 0);
       if (netTotalNum <= 0) {
-        alert('請填寫大於 0 的實收入帳金額！');
+        alert('請填寫大於 0 的收付金額！');
         if (inputNetTotal) inputNetTotal.focus();
         if (btnSubmitTrade) {
           btnSubmitTrade.disabled = false;
@@ -1214,7 +1216,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
       }
       if (netTotalNum > MAX_NET_TOTAL_LIMIT) {
-        alert(`實收入帳金額過大，不可超過 ${MAX_NET_TOTAL_LIMIT.toLocaleString()}！`);
+        alert(`收付金額過大，不可超過 ${MAX_NET_TOTAL_LIMIT.toLocaleString()}！`);
         if (inputNetTotal) inputNetTotal.focus();
         if (btnSubmitTrade) {
           btnSubmitTrade.disabled = false;
@@ -1299,8 +1301,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         return;
       }
-      if (feeNum > MAX_FEE_LIMIT || taxNum > MAX_FEE_LIMIT) {
-        alert(`手續費或交易稅金額過大，請確認是否輸入正確！`);
+      if (feeNum < 0 || taxNum < 0 || feeNum > MAX_FEE_LIMIT || taxNum > MAX_FEE_LIMIT) {
+        alert(`手續費或交易稅必須大於或等於 0，且不可超過 ${MAX_FEE_LIMIT.toLocaleString()}！`);
         if (btnSubmitTrade) {
           btnSubmitTrade.disabled = false;
           btnSubmitTrade.textContent = '儲存並關閉';

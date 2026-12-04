@@ -319,6 +319,13 @@ module.exports = async function handler(req, res) {
         numTax = 0;
         computedNetTotal = isNaN(computedNetTotal) ? 0 : computedNetTotal;
       } else {
+        if (Number(fee) < 0 || Number(tax) < 0) {
+          return res.status(400).json({
+            success: false,
+            message: '手續費與交易稅不得小於 0！'
+          });
+        }
+
         // 變數用途說明：一般買賣一律由後端使用共用公式計算收付淨額
         // [2026-12-03]
         computedNetTotal = calculateTradeNetTotal(trade_type, numPrice, numShares, numFee, numTax);
@@ -413,6 +420,13 @@ module.exports = async function handler(req, res) {
         numTax = 0;
         computedNetTotal = isNaN(computedNetTotal) ? 0 : computedNetTotal;
       } else {
+        if (Number(fee) < 0 || Number(tax) < 0) {
+          return res.status(400).json({
+            success: false,
+            message: '手續費與交易稅不得小於 0！'
+          });
+        }
+
         computedNetTotal = calculateTradeNetTotal(trade_type, numPrice, numShares, numFee, numTax);
       }
 
