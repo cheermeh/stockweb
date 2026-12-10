@@ -215,11 +215,20 @@
         <!-- [2026-10-14] 異動說明：將 flex 改為 justify-between，左側呈現條件篩選後的不分頁合計(不含息/含息) -->
         <div class="flex flex-wrap justify-between items-center gap-3 pt-2">
           <!-- 不分頁合計顯示元件 -->
-          <div class="text-xs text-gray-300 font-medium">
-            <span>不分頁合計(不含息/含息)：</span>
-            <span id="filter-summary-no-int" class="font-bold text-gray-200">--</span>
-            <span class="text-gray-500 mx-1">/</span>
-            <span id="filter-summary-with-int" class="font-bold text-gray-200">--</span>
+          <div class="text-xs text-gray-300 font-medium space-y-1">
+            <div>
+              <span>不分頁合計(不含息/含息)：</span>
+              <span id="filter-summary-no-int" class="font-bold text-gray-200">--</span>
+              <span class="text-gray-500 mx-1">/</span>
+              <span id="filter-summary-with-int" class="font-bold text-gray-200">--</span>
+            </div>
+            <!-- [2026-12-10] 新增資金流合計顯示 -->
+            <div>
+              <span>不分頁合計(入/出金)：</span>
+              <span id="filter-summary-input" class="font-bold text-blue-400">$0</span>
+              <span class="text-gray-500 mx-1">/</span>
+              <span id="filter-summary-output" class="font-bold text-orange-400">$0</span>
+            </div>
           </div>
 
           <!-- 右側按鈕操作區 -->
