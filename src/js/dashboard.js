@@ -937,6 +937,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const elNoInt = document.getElementById('filter-summary-no-int');
     // 變數用途說明：elWithInt 存放含息損益 DOM 元素
     const elWithInt = document.getElementById('filter-summary-with-int');
+    // [2026-12-10] 變數用途說明：elInput 存放入金合計 DOM 元素
+    const elInput = document.getElementById('filter-summary-input');
+    // [2026-12-10] 變數用途說明：elOutput 存放出金合計 DOM 元素
+    const elOutput = document.getElementById('filter-summary-output');
 
     if (!elNoInt || !elWithInt) return;
 
@@ -944,6 +948,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     let sumNoInterest = 0;
     // 變數用途說明：sumWithInterest 累積計算含息之已實現損益 (SELL + REVENUE + INTEREST - BUY)
     let sumWithInterest = 0;
+    // [2026-12-10] 變數用途說明：sumInput 累積計算入金合計
+    let sumInput = 0;
+    // [2026-12-10] 變數用途說明：sumOutput 累積計算出金合計
+    let sumOutput = 0;
 
     globalRecentLogs.forEach((item) => {
       // 變數用途說明：net 該筆紀錄之收付淨額數值
@@ -963,11 +971,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         sumWithInterest += net;
       }
       // 注意：INPUT (入金) 與 OUTPUT (出金) 屬本金資金流，不參與投資損益計算
+
+      // [2026-12-10] 累積計算資金流合計
+      if (type === 'INPUT') {
+        sumInput += net;
+      } else if (type === 'OUTPUT') {
+        sumOutput += net;
+      }
     });
 
     // 暫存原始未遮罩數值，供切換遮罩時使用
     elNoInt.dataset.raw = sumNoInterest;
     elWithInt.dataset.raw = sumWithInterest;
+    elInput.dataset.raw = sumInput;
+    elOutput.dataset.raw = sumOutput;
 
     // 渲染數值並套用盈虧樣式 (正數為 text-profit 柔和青綠，負數為 text-loss 冷調石板灰)
     elNoInt.textContent = formatAmount(sumNoInterest, true);
@@ -975,6 +992,27 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     elWithInt.textContent = formatAmount(sumWithInterest, true);
     elWithInt.className = `font-bold ${sumWithInterest >= 0 ? 'text-profit' : 'text-loss'}`;
+
+    elInput.textContent = formatAmount(sumInput, true);
+    // [2026-12-10] 大於0時套用灰色，否則保留 HTML 預設的藍色
+    if (sumInput > 0) {
+      elInput.className = 'font-bold text-gray-400';
+    }
+
+    elOutput.textContent = formatAmount(sumOutput, true);
+    // [2026-12-10] 大於0時套用灰色，否則保留 HTML 預設的橙色
+    if (sumOutput > 0) {
+      elOutput.className = 'font-bold text-gray-400';
+    }
+
+
+    // [2026-12-10] 更新資金流合計顯示
+    if (elInput) {
+      elInput.textContent = formatAmount(sumInput, true);
+    }
+    if (elOutput) {
+      elOutput.textContent = formatAmount(sumOutput, true);
+    }
   }
 
   // =========================================================================
