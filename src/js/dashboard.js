@@ -986,24 +986,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     elInput.dataset.raw = sumInput;
     elOutput.dataset.raw = sumOutput;
 
-    // 渲染數值並套用盈虧樣式 (正數為 text-profit 柔和青綠，負數為 text-loss 冷調石板灰)
+    // [2026-12-31] 變數用途說明：summaryColor 依數值回傳配色 class (正數水藍、負數玫瑰金、0 中性灰)
+    const summaryColor = (v) => (v > 0 ? 'summary-pos' : v < 0 ? 'summary-neg' : 'summary-zero');
+
+    // 渲染數值並套用統一配色
     elNoInt.textContent = formatAmount(sumNoInterest, true);
-    elNoInt.className = `font-bold ${sumNoInterest >= 0 ? 'text-profit' : 'text-loss'}`;
+    elNoInt.className = `font-bold ${summaryColor(sumNoInterest)}`;
 
     elWithInt.textContent = formatAmount(sumWithInterest, true);
-    elWithInt.className = `font-bold ${sumWithInterest >= 0 ? 'text-profit' : 'text-loss'}`;
+    elWithInt.className = `font-bold ${summaryColor(sumWithInterest)}`;
 
     elInput.textContent = formatAmount(sumInput, true);
     // [2026-12-10] 大於0時套用灰色，否則保留 HTML 預設的藍色
-    if (sumInput > 0) {
-      elInput.className = 'font-bold text-gray-400';
-    }
+    // [2026-12-31] 作廢：改為與其他合計數字統一配色
+    elInput.className = `font-bold ${summaryColor(sumInput)}`;
 
     elOutput.textContent = formatAmount(sumOutput, true);
     // [2026-12-10] 大於0時套用灰色，否則保留 HTML 預設的橙色
-    if (sumOutput > 0) {
-      elOutput.className = 'font-bold text-gray-400';
-    }
+    // [2026-12-31] 作廢：改為與其他合計數字統一配色
+    elOutput.className = `font-bold ${summaryColor(sumOutput)}`;
 
 
     // [2026-12-10] 更新資金流合計顯示
