@@ -270,6 +270,31 @@ const TRADING_QUERIES = {
   `,
 
   /**
+   * [2026-12-31] 新增：取得當前市場各標的目前剩餘股數 (買入 - 賣出，即時計算，非資料表欄位)
+   * 目的：前端依剩餘股數 > 0 在標的選單顯示 (進行中)；沒有交易的標的不會出現在結果中
+   * 參數：
+   *   $1: userId
+   *   $2: market_id ('TW' 或 'US')
+   */
+  GET_STOCK_REMAINING_SHARES: `
+    SELECT 
+      t.stock_id,
+      SUM(
+        CASE 
+          WHEN t.trade_type = 'BUY' THEN t.shares 
+          WHEN t.trade_type = 'SELL' THEN -t.shares 
+          ELSE 0 
+        END
+      ) AS remaining_shares
+    FROM public.trade_store t
+    WHERE t.user_id = $1
+      AND t.stock_id IN (
+        SELECT stock_id FROM public.stock_comp WHERE user_id = $1 AND market_id = $2
+      )
+    GROUP BY t.stock_id;
+  `,
+
+  /**
    * 2. 取得該標的所有回合清單與各回合持股剩餘量 (供回合下拉選單呈現進行狀態)
    * 參數：
    *   $1: userId

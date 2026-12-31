@@ -71,12 +71,23 @@ module.exports = async function handler(req, res) {
     }
     try {
       // 變數用途說明：stockListRes 儲存資料庫查詢回傳的標的清單原始結果 (已改由 market_id 篩選)
-      const stockListRes = await query(TRADING_QUERIES.GET_STOCKS_FROM_COMP, [userId, marketType]);
+      // 變數用途說明：[2026-12-31] remainingSharesRes 儲存當前市場各標的剩餘股數查詢結果 (與標的清單平行查詢)
+      const [stockListRes, remainingSharesRes] = await Promise.all([
+        query(TRADING_QUERIES.GET_STOCKS_FROM_COMP, [userId, marketType]),
+        query(TRADING_QUERIES.GET_STOCK_REMAINING_SHARES, [userId, marketType])
+      ]);
+
+      // 變數用途說明：[2026-12-31] remainingSharesMap 以 stock_id 對應剩餘股數，沒有交易的標的視為 0
+      const remainingSharesMap = new Map(
+        remainingSharesRes.rows.map(r => [r.stock_id, Number(r.remaining_shares || 0)])
+      );
       
       // 變數用途說明：availableStocks 格式化後的標的物件陣列，供前端下拉選單渲染
       const availableStocks = stockListRes.rows.map(r => ({
         stock_id: r.stock_id,
-        stock_name: r.stock_name || ''
+        stock_name: r.stock_name || '',
+        // [2026-12-31] 該標的目前剩餘股數，供前端判斷是否顯示 (進行中)
+        remaining_shares: remainingSharesMap.get(r.stock_id) || 0
       }));
 
       // 變數用途說明：rawStockId 取得 URL 查詢參數中的標的代碼 (未經格式化)
