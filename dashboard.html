@@ -192,14 +192,14 @@
           <!-- 欄位 4: 起始日期 (style="color-scheme: dark;" 強制讓瀏覽器原生日曆圖示維持白色) -->
           <div>
             <label for="filter-start-date" class="block font-medium text-gray-400 mb-1.5">起始日期</label>
-            <input type="date" id="filter-start-date" style="color-scheme: dark;"
+            <input type="date" id="filter-start-date" max="9999-12-31" style="color-scheme: dark;"
               class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500 transition">
           </div>
 
           <!-- 欄位 5: 結束日期 (style="color-scheme: dark;" 強制讓瀏覽器原生日曆圖示維持白色) -->
           <div>
             <label for="filter-end-date" class="block font-medium text-gray-400 mb-1.5">結束日期</label>
-            <input type="date" id="filter-end-date" style="color-scheme: dark;"
+            <input type="date" id="filter-end-date" max="9999-12-31" style="color-scheme: dark;"
               class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500 transition">
           </div>
 
@@ -218,16 +218,16 @@
           <div class="text-xs text-gray-300 font-medium space-y-1">
             <div>
               <span>不分頁合計(不含息/含息)：</span>
-              <span id="filter-summary-no-int" class="font-bold text-gray-200">--</span>
+              <span id="filter-summary-no-int" class="font-bold summary-zero">--</span>
               <span class="text-gray-500 mx-1">/</span>
-              <span id="filter-summary-with-int" class="font-bold text-gray-200">--</span>
+              <span id="filter-summary-with-int" class="font-bold summary-zero">--</span>
             </div>
             <!-- [2026-12-10] 新增資金流合計顯示 -->
             <div>
               <span>不分頁合計(入/出金)：</span>
-              <span id="filter-summary-input" class="font-bold text-blue-400">$0</span>
+              <span id="filter-summary-input" class="font-bold summary-zero">$0</span>
               <span class="text-gray-500 mx-1">/</span>
-              <span id="filter-summary-output" class="font-bold text-orange-400">$0</span>
+              <span id="filter-summary-output" class="font-bold summary-zero">$0</span>
             </div>
           </div>
 
