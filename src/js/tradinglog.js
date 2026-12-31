@@ -488,7 +488,8 @@ document.addEventListener('DOMContentLoaded', async () => {
           // [2026-11-10] newOption 新建立的 option 元素，用於複製到開窗下拉選單
           const newOption = document.createElement('option');
           newOption.value = option.value;
-          newOption.textContent = option.textContent;
+          // [2026-12-31] 開窗不顯示 (進行中)，複製時移除該字樣
+          newOption.textContent = option.textContent.replace(' (進行中)', '');
           if (selectStock.selectedIndex === i) newOption.selected = true;
           inputStockId.appendChild(newOption);
         }
@@ -573,7 +574,10 @@ document.addEventListener('DOMContentLoaded', async () => {
           // 變數用途說明：sName 標的股票顯示名稱
           const sName = typeof s === 'object' ? s.stock_name : '';
           opt.value = sId;
+          // 變數用途說明：[2026-12-31] isActiveStock 該標的剩餘股數 > 0 (進行中)
+          const isActiveStock = typeof s === 'object' && Number(s.remaining_shares || 0) > 0;
           opt.textContent = sName ? `${sId}-${sName}` : sId;
+          if (isActiveStock) opt.textContent += ' (進行中)';
           if (sId === stockId) opt.selected = true;
           selectStock.appendChild(opt);
         });
