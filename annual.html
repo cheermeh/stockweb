@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StockWeb - 年度報表</title>
+
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233B82F6' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='22 7 13.5 15.5 8.5 10.5 2 17'/><polyline points='16 7 22 7 22 13'/></svg>">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./src/css/tradinglog.css">
+
+  <script defer crossorigin="anonymous"
+    data-clerk-publishable-key="pk_test_YWN0aXZlLW9jdG9wdXMtMjgzNi5jbGVyay5hY2NvdW50cy5kZXYk"
+    src="https://active-octopus-2836.clerk.accounts.dev/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+</head>
+
+<body class="bg-gray-900 text-gray-100 min-h-screen">
+
+  <!-- 頂部導航與篩選列 -->
+  <header
+    class="border-b border-gray-800 bg-gray-900/50 backdrop-blur px-6 py-4 flex flex-wrap justify-between items-center gap-4">
+    <div class="flex flex-wrap items-center gap-4">
+      <a href="dashboard.html" class="text-gray-400 hover:text-white transition text-sm">← 回到主儀表板</a>
+      <span class="text-gray-600">|</span>
+
+      <div class="flex items-center gap-2">
+        <label for="filter-market" class="text-xs text-gray-400 font-medium">市場：</label>
+        <select id="filter-market"
+          class="bg-gray-800 border border-gray-700 text-sm font-semibold rounded px-2.5 py-1 text-white focus:outline-none focus:border-blue-500">
+          <option value="">全部市場</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <label for="filter-year" class="text-xs text-gray-400 font-medium">年度：</label>
+        <select id="filter-year"
+          class="bg-gray-800 border border-gray-700 text-sm font-semibold rounded px-2.5 py-1 text-white focus:outline-none focus:border-blue-500">
+          <option value="">全部年度</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <a href="tradinglog.html"
+        class="px-3.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 text-sm font-medium transition">
+        個股交易紀錄
+      </a>
+      <button id="btn-open-annual-modal" type="button"
+        class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-medium transition shadow-sm">
+        + 新增／編輯基準
+      </button>
+      <button id="btn-logout" type="button"
+        class="px-3 py-1.5 rounded-lg bg-red-950/40 hover:bg-red-900/60 text-red-300 border border-red-800/50 text-sm transition">
+        登出
+      </button>
+    </div>
+  </header>
+
+  <!-- 主內容：純 GRID 表格（10 欄 + 操作欄） -->
+  <main class="max-w-7xl mx-auto px-6 py-8">
+    <div class="bg-gray-800/40 border border-gray-700/50 rounded-xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-gray-700/50 flex flex-wrap justify-between items-center gap-3">
+        <div class="flex items-center gap-3">
+          <h1 class="font-semibold text-white">年度報表</h1>
+          <span id="annual-count" class="text-xs text-gray-400">共 0 筆</span>
+        </div>
+        <span class="text-xs text-gray-400">各市場／幣別分開計算；已實現、股息利息、總損益與報酬率由系統計算</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm text-gray-300">
+          <thead class="bg-gray-800/60 text-xs uppercase text-gray-400 border-b border-gray-700/50">
+            <tr>
+              <th class="px-4 py-3">市場</th>
+              <th class="px-4 py-3">年度</th>
+              <th class="px-4 py-3 text-right">年初股票市值</th>
+              <th class="px-4 py-3 text-right">年初現金總額</th>
+              <th class="px-4 py-3 text-right">年初未實現損益</th>
+              <th class="px-4 py-3 text-right">已實現損益</th>
+              <th class="px-4 py-3 text-right">已獲得股息及利息</th>
+              <th class="px-4 py-3 text-right">年末未實現損益</th>
+              <th class="px-4 py-3 text-right">年度總損益</th>
+              <th class="px-4 py-3 text-right">年度報酬率</th>
+              <th class="px-4 py-3 text-center">操作</th>
+            </tr>
+          </thead>
+          <tbody id="annual-body" class="divide-y divide-gray-800">
+            <tr>
+              <td colspan="11" class="text-center py-8 text-gray-500">載入中...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- 新增 / 編輯年度基準彈窗（I / U via UPSERT） -->
+  <div id="modal-annual"
+    class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="relative bg-gray-800 border border-gray-700 rounded-xl w-full max-w-lg p-6 space-y-4">
+      <div class="flex justify-between items-center border-b border-gray-700 pb-3">
+        <h2 id="annual-modal-title" class="font-bold text-white">新增／編輯年度基準</h2>
+        <button id="btn-close-annual-modal" type="button" class="text-gray-400 hover:text-white">✕</button>
+      </div>
+
+      <div id="annual-toast"
+        class="hidden absolute top-3 left-1/2 -translate-x-1/2 min-w-max whitespace-nowrap px-4 py-1.5 rounded-full text-xs font-medium shadow-lg z-10 pointer-events-none">
+      </div>
+
+      <form id="form-annual" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="input-annual-market" class="text-xs text-gray-400">市場 (market_id)</label>
+            <select id="input-annual-market" required
+              class="w-full mt-1 bg-gray-900 border border-gray-700 rounded px-3 py-1.5 text-white text-sm disabled:opacity-60">
+              <option value="TW">TW (台股)</option>
+              <option value="US">US (美股)</option>
+            </select>
+          </div>
+          <div>
+            <label for="input-annual-year" class="text-xs text-gray-400">年度</label>
+            <input type="number" id="input-annual-year" min="2000" max="2100" required
+              class="w-full mt-1 bg-gray-900 border border-gray-700 rounded px-3 py-1.5 text-white text-sm">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="input-mkt-val" class="text-xs text-gray-400">年初股票市值 (mkt_val)</label>
+            <input type="number" step="0.01" id="input-mkt-val" placeholder="選填"
+              class="w-full mt-1 bg-gray-900 border border-gray-700 rounded px-3 py-1.5 text-white text-sm">
+          </div>
+          <div>
+            <label for="input-cash-val" class="text-xs text-gray-400">年初現金總額 (cash_val)</label>
+            <input type="number" step="0.01" id="input-cash-val" placeholder="選填"
+              class="w-full mt-1 bg-gray-900 border border-gray-700 rounded px-3 py-1.5 text-white text-sm">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="input-start-pnl" class="text-xs text-gray-400">年初未實現損益 (start_pnl)</label>
+            <input type="number" step="0.01" id="input-start-pnl" placeholder="選填"
+              class="w-full mt-1 bg-gray-900 border border-gray-700 rounded px-3 py-1.5 text-white text-sm">
+          </div>
+          <div>
+            <label for="input-end-unrl-pnl" class="text-xs text-gray-400">年末未實現損益 (end_unrl_pnl)</label>
+            <input type="number" step="0.01" id="input-end-unrl-pnl" placeholder="選填"
+              class="w-full mt-1 bg-gray-900 border border-gray-700 rounded px-3 py-1.5 text-white text-sm">
+          </div>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-3">
+          <button type="button" id="btn-cancel-annual"
+            class="px-4 py-2 rounded-lg bg-gray-700 hover:bg-gray-600 text-sm">取消</button>
+          <button type="submit" id="btn-save-annual"
+            class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-medium">儲存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./src/js/client-auth.js"></script>
+  <script src="./src/js/annual.js"></script>
+</body>
+
+</html>

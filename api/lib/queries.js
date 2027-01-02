@@ -525,8 +525,134 @@ const TRADING_QUERIES = {
   `
 };
 
+/**
+ * =========================================================================
+ * 5. [2027-01-02] 年度報表基準查詢與 IUD (ANNUAL_QUERIES)
+ * =========================================================================
+ */
+const ANNUAL_QUERIES = {
+  /**
+   * 查詢使用者年報清單（含 trade_store 自動彙算之已實現損益、股息利息、總損益、報酬率）
+   * 規則：年末未實現損益 (end_unrl_pnl) 為 NULL 時，年度總損益與年度報酬率皆回傳 NULL
+   * 參數：
+   *   $1: userId (Clerk 使用者識別碼)
+   *   $2: marketId (市場代碼，例如 'TW'、'US'；NULL 代表全部市場)
+   *   $3: year (年度整數；NULL 代表全部年度)
+   */
+  GET_ANNUAL_LIST: `
+    WITH annual_trades AS (
+      SELECT
+        t.user_id,
+        c.market_id,
+        EXTRACT(YEAR FROM t.trade_date)::int AS year,
+        -- realized_pnl: 已實現損益（SELL - BUY，沿用既有 net_total 口徑）
+        COALESCE(SUM(
+          CASE
+            WHEN t.trade_type = 'SELL' THEN t.net_total
+            WHEN t.trade_type = 'BUY'  THEN -t.net_total
+            ELSE 0
+          END
+        ), 0) AS realized_pnl,
+        -- div_int_total: 已獲得股息及利息（REVENUE + INTEREST）
+        COALESCE(SUM(
+          CASE
+            WHEN t.trade_type IN ('REVENUE', 'INTEREST') THEN t.net_total
+            ELSE 0
+          END
+        ), 0) AS div_int_total
+      FROM public.trade_store t
+      INNER JOIN public.stock_comp c
+        ON t.stock_id = c.stock_id AND t.user_id = c.user_id
+      WHERE t.user_id = $1
+        AND ($2::text IS NULL OR c.market_id = $2)
+        AND ($3::int IS NULL OR EXTRACT(YEAR FROM t.trade_date)::int = $3)
+      GROUP BY t.user_id, c.market_id, EXTRACT(YEAR FROM t.trade_date)::int
+    )
+    SELECT
+      a.user_id,
+      a.market_id,
+      COALESCE(m.market_name, a.market_id) AS market_name,
+      a.year,
+      a.mkt_val,
+      a.cash_val,
+      a.start_pnl,
+      a.end_unrl_pnl,
+      COALESCE(tr.realized_pnl, 0)  AS realized_pnl,
+      COALESCE(tr.div_int_total, 0) AS div_int_total,
+      -- [2027-01-02] 年末未實現損益未填時不硬算總損益，避免年初負值被誤算成正收益
+      CASE
+        WHEN a.end_unrl_pnl IS NOT NULL THEN
+          COALESCE(tr.realized_pnl, 0)
+          + (a.end_unrl_pnl - COALESCE(a.start_pnl, 0))
+          + COALESCE(tr.div_int_total, 0)
+        ELSE NULL
+      END AS annual_total_pnl,
+      -- [2027-01-02] 年末未實現損益未填或分母 <= 0 時，年度報酬率回傳 NULL
+      CASE
+        WHEN a.end_unrl_pnl IS NOT NULL
+         AND (COALESCE(a.mkt_val, 0) + COALESCE(a.cash_val, 0)) > 0 THEN
+          ROUND((
+            (
+              COALESCE(tr.realized_pnl, 0)
+              + (a.end_unrl_pnl - COALESCE(a.start_pnl, 0))
+              + COALESCE(tr.div_int_total, 0)
+            ) / (COALESCE(a.mkt_val, 0) + COALESCE(a.cash_val, 0)) * 100
+          )::numeric, 2)
+        ELSE NULL
+      END AS annual_return_rate,
+      a.mtdt
+    FROM public.stock_annual a
+    LEFT JOIN public.stock_market m
+      ON m.user_id = a.user_id AND m.market_id = a.market_id
+    LEFT JOIN annual_trades tr
+      ON tr.user_id = a.user_id
+     AND tr.market_id = a.market_id
+     AND tr.year = a.year
+    WHERE a.user_id = $1
+      AND ($2::text IS NULL OR a.market_id = $2)
+      AND ($3::int IS NULL OR a.year = $3)
+    ORDER BY a.year DESC, a.market_id ASC;
+  `,
+
+  /**
+   * 新增或覆蓋指定使用者、市場、年度的基準資料（I / U）
+   * 參數：
+   *   $1: user_id, $2: market_id, $3: year,
+   *   $4: mkt_val, $5: cash_val, $6: start_pnl, $7: end_unrl_pnl
+   */
+  UPSERT_ANNUAL: `
+    INSERT INTO public.stock_annual (
+      user_id, market_id, year, mkt_val, cash_val, start_pnl, end_unrl_pnl, crtdt, mtdt
+    )
+    VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    ON CONFLICT (user_id, market_id, year)
+    DO UPDATE SET
+      mkt_val      = EXCLUDED.mkt_val,
+      cash_val     = EXCLUDED.cash_val,
+      start_pnl    = EXCLUDED.start_pnl,
+      end_unrl_pnl = EXCLUDED.end_unrl_pnl,
+      mtdt         = CURRENT_TIMESTAMP
+    RETURNING *;
+  `,
+
+  /**
+   * 刪除指定使用者、市場、年度的基準資料（D，嚴格綁定 user_id 防越權）
+   * 參數：
+   *   $1: user_id, $2: market_id, $3: year
+   */
+  DELETE_ANNUAL: `
+    DELETE FROM public.stock_annual
+    WHERE user_id = $1
+      AND market_id = $2
+      AND year = $3
+    RETURNING market_id, year;
+  `
+};
+
+
 module.exports = {
   DASHBOARD_QUERIES,
   NEWSBOARD_QUERIES,
-  TRADING_QUERIES
+  TRADING_QUERIES,
+  ANNUAL_QUERIES
 };
